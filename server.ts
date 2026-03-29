@@ -1,5 +1,11 @@
 import fastify from 'fastify'
-import crypto from 'node:crypto'
+import {validatorCompiler, serializerCompiler, type ZodTypeProvider, jsonSchemaTransform} from 'fastify-type-provider-zod'
+import fastifySwagger from '@fastify/swagger'
+import fastifySwaggerUi from '@fastify/swagger-ui'
+import { getCourseRoute } from './src/routes/get-course-by-id.ts'
+import { getCoursesRoute } from './src/routes/get-courses.ts'
+import { postCourseRoute } from './src/routes/create-course.ts'
+import scalarAPIReference from '@scalar/fastify-api-reference'
 
 const server = fastify({
   logger: {
@@ -11,53 +17,28 @@ const server = fastify({
       },
     },
   },
+}).withTypeProvider<ZodTypeProvider>()
+
+server.setSerializerCompiler(serializerCompiler)
+server.setValidatorCompiler(validatorCompiler)
+
+server.register(fastifySwagger, {
+  openapi:{
+    info:{
+      title: 'Desafio com node',
+      version: '1.0.0'
+    }
+  },
+  transform: jsonSchemaTransform
+})
+server.register(scalarAPIReference,{
+  routePrefix: '/docs'
 })
 
-const courses = [
-  { id: '1', title: 'Curso de Node.js' },
-  { id: '2', title: 'Curso de React' },
-  { id: '3', title: 'Curso de React Native' },
-]
 
-server.get('/courses', (request, reply) => {
-  return reply.send({ courses })
-})
-
-server.get('/courses/:id', (request, reply) => {
-  type Params = {
-    id: string
-  }
-
-  const params = request.params as Params
-  const courseId = params.id
-
-  const course = courses.find(course => course.id === courseId)
-
-  if (course) {
-    return { course }
-  }
-
-  return reply.status(404).send()
-})
- 
-server.post('/courses', (request, reply) => {
-  type Body = {
-    title: string
-  }
-
-  const courseId = crypto.randomUUID()
-
-  const body = request.body as Body
-  const courseTitle = body.title
-
-  if (!courseTitle) {
-    return reply.status(400).send({ message: 'Título obrigatório.' })
-  }
-
-  courses.push({ id: courseId, title: courseTitle })
-
-  return reply.status(201).send({ courseId })
-})
+server.register(getCourseRoute)
+server.register(getCoursesRoute)
+server.register(postCourseRoute)
 
 server.listen({ port: 3333 }).then(() => {
   console.log('HTTP server running!')
